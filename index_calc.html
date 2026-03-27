@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora e Dashboard de Cenários Tributários</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/decimal.js/10.4.3/decimal.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- PDF libs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .card { background-color: #fff; border-radius: 0.75rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -2px rgba(0,0,0,.05); }
+    .btn { font-weight: 600; padding: .65rem 1.1rem; border-radius: .5rem; transition: background-color .3s, box-shadow .3s; cursor: pointer; }
+    .btn-primary { background-color: #4f46e5; color: #fff; }
+    .btn-primary:hover { background-color: #4338ca; box-shadow: 0 4px 14px rgba(79,70,229,.4); }
+    .btn-secondary { background-color: #4b5563; color: #fff; }
+    .btn-secondary:hover { background-color: #374151; }
+    .input-field { border: 1px solid #d1d5db; border-radius: .5rem; padding: .6rem .75rem; width: 100%; transition: border-color .2s, box-shadow .2s; }
+    .input-field:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,.2); }
+    .loader { border: 4px solid #f3f3f3; border-top: 4px solid #4f46e5; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+    @keyframes spin { 0%{ transform: rotate(0); } 100%{ transform: rotate(360deg); } }
+    .report-section h4 { font-size: 1.1rem; font-weight: 600; color: #3730a3; margin-top: 1rem; border-bottom: 2px solid #c7d2fe; padding-bottom: .5rem; }
+    .report-section .highlight { font-weight: 600; color: #4338ca; }
+    .details-btn { font-size: .8rem; font-weight: 500; color: #4f46e5; background: #eef2ff; padding: .25rem .75rem; border-radius: 999px; cursor: pointer; transition: all .2s; }
+    .details-btn:hover { background-color: #e0e7ff; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .memory-box { background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 1rem; margin-top: .75rem; border-radius: .5rem; font-family: monospace; white-space: pre-wrap; font-size: 0.8rem;}
+    .tab-btn { font-size: .8rem; font-weight: 500; color: #4f46e5; background: #eef2ff; padding: .35rem .85rem; border-radius: .5rem; cursor: pointer; transition: all .2s; border: 1px solid transparent; }
+    .tab-btn:hover { background-color: #e0e7ff; }
+    .tab-btn.active { background-color: #4f46e5; color: white; border-color: #4338ca; }
+    .notice { background:#fff7ed; border:1px solid #fdba74; color:#9a3412; padding:.75rem 1rem; border-radius:.5rem; font-size:.9rem }
+    .section-title { font-weight:600; color:#0f172a; }
+    .results-table { border-collapse: collapse; }
+    .results-table th, .results-table td { border-bottom: 1px solid #e5e7eb; }
+    .tag { font-size:.7rem; background:#eef2ff; color:#4338ca; padding:.2rem .5rem; border-radius:.375rem; border:1px solid #c7d2fe }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+  <div class="card w-full max-w-6xl p-6 md:p-8">
+    <div class="flex items-center justify-center gap-4 text-center mb-8">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-600 flex-shrink-0"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M12 12h.01"></path><path d="M12 17h.01"></path><path d="M12 7h.01"></path></svg>
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-800">Calculadora e Dashboard de Cenários Tributários</h1>
+        <p class="text-slate-500 mt-2">Agora com produtos e precificação por cliente.</p>
+      </div>
+    </div>
+
+    <!-- ================= Produtos / Precificação ================= -->
+    <div class="mb-8">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-semibold text-slate-800">Produtos e Precificação</h3>
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-2 text-sm text-slate-600">
+            <input id="usarProdutos" type="checkbox" class="h-4 w-4 rounded border-slate-300">
+            Usar receita dos produtos nos cálculos
+          </label>
+          <button id="addProduto" class="btn btn-secondary">Adicionar produto</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border rounded-lg">
+          <thead class="bg-slate-50 border-b">
+            <tr>
+              <th class="p-2 text-left">Produto</th>
+              <th class="p-2 text-left">Tipo/Incidência</th>
+              <th class="p-2 text-right">Preço por cliente (R$)</th>
+              <th class="p-2 text-right">Clientes</th>
+              <th class="p-2 text-right">Receita (R$)</th>
+              <th class="p-2 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="produtosBody"></tbody>
+          <tfoot class="bg-slate-50">
+            <tr>
+              <td colspan="4" class="p-2 text-right font-medium">Soma total de todos os planos</td>
+              <td class="p-2 text-right font-bold text-slate-900" id="receitaProdutos">R$ 0,00</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">
+            Fator R (Simples) – %
+            <span class="tag ml-1">Define III (≥28%) x V (&lt;28%) para “Móvel – Serviço”</span>
+          </label>
+          <input id="fatorR" type="number" step="0.01" class="input-field" value="28">
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= Inputs gerais ================= -->
+    <div id="calculator-form" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+      <div>
+        <label for="receitaMensal" class="block text-sm font-medium text-slate-700 mb-2">Receita Mensal (R$) <span class="text-slate-400">(usada se não marcar “Usar produtos”)</span></label>
+        <input id="receitaMensal" type="text" class="input-field" placeholder="Ex: 150.000,00" value="150.000,00" />
+      </div>
+      <div>
+        <label for="rbt12" class="block text-sm font-medium text-slate-700 mb-2">RBT12 (últimos 12 meses)</label>
+        <input id="rbt12" type="text" class="input-field" placeholder="Ex: 1.650.000,00" value="1.650.000,00" />
+      </div>
+      <div>
+        <label for="valorFolha" class="block text-sm font-medium text-slate-700 mb-2">Valor da Folha (R$)</label>
+        <input id="valorFolha" type="text" class="input-field" value="10000,00" />
+      </div>
+      <div>
+        <label for="aliqInss" class="block text-sm font-medium text-slate-700 mb-2">Alíquota INSS Patronal (%)</label>
+        <input id="aliqInss" type="text" class="input-field" value="20" />
+      </div>
+
+      <!-- Por fora (usados quando RBT12>3,6M e no Lucro Real/Presumido) -->
+      <div>
+        <label for="aliqIssFora" class="block text-sm font-medium text-slate-700 mb-2">Alíquota ISS por fora (%)</label>
+        <input id="aliqIssFora" type="text" class="input-field" value="0" />
+      </div>
+      <div>
+        <label for="aliqIcmsFora" class="block text-sm font-medium text-slate-700 mb-2">Alíquota ICMS por fora (%)</label>
+        <input id="aliqIcmsFora" type="text" class="input-field" value="20" />
+      </div>
+
+      <!-- Reforma Tributária: IBS/CBS e Lucro Real -->
+      <div class="md:col-span-2 pt-4 mt-4 border-t">
+        <h3 class="text-lg font-semibold text-slate-800 mb-2">Simulação: Reforma Tributária (IBS/CBS) & Lucro Real</h3>
+        <div class="flex gap-2 mb-3">
+          <button type="button" class="tab-btn active" data-tab="ibs" onclick="switchTaxTab('ibs')">IBS</button>
+          <button type="button" class="tab-btn" data-tab="cbs" onclick="switchTaxTab('cbs')">CBS</button>
+          <button type="button" class="tab-btn" data-tab="creditos" onclick="switchTaxTab('creditos')">Compras (Base de Crédito)</button>
+          <button type="button" class="tab-btn" data-tab="lucroreal" onclick="switchTaxTab('lucroreal')">Lucro Real – Custo & Despesas</button>
+        </div>
+
+        <div id="tab-ibs" class="bg-slate-50 p-4 rounded-lg border">
+          <label for="aliqIBS" class="block text-sm font-medium text-slate-700 mb-2">Alíquota IBS nas saídas (%)</label>
+          <input id="aliqIBS" type="text" class="input-field" value="17.5" />
+          <p class="text-xs text-slate-500 mt-2">Use a alíquota projetada de IBS nas saídas.</p>
+        </div>
+
+        <div id="tab-cbs" class="bg-slate-50 p-4 rounded-lg border hidden">
+          <label for="aliqCBS" class="block text-sm font-medium text-slate-700 mb-2">Alíquota CBS nas saídas (%)</label>
+          <input id="aliqCBS" type="text" class="input-field" value="8.5" />
+          <p class="text-xs text-slate-500 mt-2">Use a alíquota projetada de CBS nas saídas.</p>
+        </div>
+
+        <div id="tab-creditos" class="bg-slate-50 p-4 rounded-lg border hidden">
+          <label for="comprasMensais" class="block text-sm font-medium text-slate-700 mb-2">Compras / Insumos do período (R$)</label>
+          <input id="comprasMensais" type="text" class="input-field" value="4000" />
+          <p class="text-xs text-slate-500 mt-2">Crédito de IBS e CBS: <b>Compras × alíquota</b>.</p>
+        </div>
+
+        <!-- Lucro Real - parâmetros -->
+        <div id="tab-lucroreal" class="bg-slate-50 p-4 rounded-lg border hidden">
+          <h4 class="section-title mb-3">Parâmetros do Lucro Real (Mensal)</h4>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="lrDeducoes" class="block text-sm font-medium text-slate-700 mb-1">Deduções da Receita (R$)</label>
+              <input id="lrDeducoes" type="text" class="input-field" value="0" />
+            </div>
+            <div>
+              <label for="lrCPV" class="block text-sm font-medium text-slate-700 mb-1">CPV/CSV (R$)</label>
+              <input id="lrCPV" type="text" class="input-field" value="0" />
+            </div>
+            <div>
+              <label for="lrDespesasOp" class="block text-sm font-medium text-slate-700 mb-1">Despesas Operacionais (R$)</label>
+              <input id="lrDespesasOp" type="text" class="input-field" value="0" />
+            </div>
+            <div>
+              <label for="lrOutrasRec" class="block text-sm font-medium text-slate-700 mb-1">Outras Receitas (R$)</label>
+              <input id="lrOutrasRec" type="text" class="input-field" value="0" />
+            </div>
+            <div>
+              <label for="lrOutrasDesp" class="block text-sm font-medium text-slate-700 mb-1">Outras Despesas (R$)</label>
+              <input id="lrOutrasDesp" type="text" class="input-field" value="0" />
+            </div>
+          </div>
+          <p class="text-xs text-slate-500 mt-3">DRE: Receita Bruta − (impostos sobre receita, se aplicável ao cenário) − Deduções = Receita Líquida → CPV → Despesas/Outras → LAIR → IRPJ/CSLL.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center">
+      <button id="calculateBtn" class="btn btn-primary">Cenários Tributários</button>
+    </div>
+
+    <!-- Resultados -->
+    <div id="results" class="mt-10 hidden">
+      <div id="thresholdNotice" class="notice hidden mb-6"></div>
+      <div id="loader" class="loader hidden"></div>
+      <div id="results-content" class="space-y-12">
+        <div id="results-table-section">
+          <h2 class="text-xl md:text-2xl font-bold text-slate-800 text-center mb-6">Resultados da Simulação</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm results-table border rounded-lg">
+              <thead class="bg-slate-50 border-b">
+                <tr>
+                  <th class="p-3 text-left font-semibold text-slate-700">Cenário</th>
+                  <th class="p-3 text-right font-semibold text-slate-700">Valor do Imposto (R$)</th>
+                  <th class="p-3 text-right font-semibold text-slate-700">Alíquota Efetiva</th>
+                </tr>
+              </thead>
+              <tbody id="results-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="dashboard-section">
+          <h2 class="text-xl md:text-2xl font-bold text-slate-800 text-center mb-6">Dashboard Comparativo</h2>
+          
+          <!-- KPI Cards -->
+          <div id="kpi-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 text-center">
+                <h4 class="text-sm font-medium text-slate-500">Cenário Mais Vantajoso</h4>
+                <p id="kpi-best-scenario" class="text-xl font-bold text-indigo-600 mt-1">-</p>
+            </div>
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 text-center">
+                <h4 class="text-sm font-medium text-slate-500">Menor Carga Tributária</h4>
+                <p id="kpi-lowest-tax" class="text-xl font-bold text-green-600 mt-1">-</p>
+            </div>
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 text-center">
+                <h4 class="text-sm font-medium text-slate-500">Economia Potencial</h4>
+                <p id="kpi-savings" class="text-xl font-bold text-amber-600 mt-1">-</p>
+            </div>
+          </div>
+          
+          <!-- Charts Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <div class="bg-white p-4 rounded-lg shadow h-96">
+                  <h3 class="font-semibold text-slate-700 text-center mb-2">Comparativo de Carga Total</h3>
+                  <canvas id="scenarioChart"></canvas>
+              </div>
+              <div class="bg-white p-4 rounded-lg shadow h-96">
+                  <h3 class="font-semibold text-slate-700 text-center mb-2">Composição do Cenário Vantajoso</h3>
+                  <canvas id="compositionChart"></canvas>
+              </div>
+          </div>
+        </div>
+
+        <div id="report-section">
+          <h2 class="text-xl md:text-2xl font-bold text-slate-800 text-center mb-6">Relatório Analítico</h2>
+          <div id="report-container" class="report-section bg-slate-50 p-6 rounded-lg space-y-4"></div>
+        </div>
+
+        <div class="text-center flex items-center justify-center gap-3 flex-wrap">
+          <button id="generateFileBtn" class="btn btn-secondary">Gerar Arquivo (HTML)</button>
+          <button id="generatePdfBtn" class="btn btn-primary">Gerar PDF</button>
+        </div>
+
+        <p class="text-xs text-slate-500 pt-6 text-center border-t"><strong>Aviso:</strong> Ferramenta de simulação. Valide os resultados com contador/tributarista.</p>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =================== Config numérica =================== */
+Decimal.set({ precision: 28, rounding: Decimal.ROUND_HALF_UP });
+let scenarioChart = null;
+let compositionChart = null;
+
+/* =================== Produtos =================== */
+const PROD_TIPOS = [
+  { id:'LIVROS', label:'Livros' },
+  { id:'JORNAIS', label:'Jornais' },
+  { id:'STREAMING', label:'Streaming' },
+  { id:'SCM', label:'Serviço de Comunicação - SCM' },
+];
+
+let produtos = []; // {id, nome, tipo, preco, clientes}
+const produtosBody = () => document.getElementById('produtosBody');
+
+function addProdutoRow(defaults={}) {
+  const id = 'p_' + Math.random().toString(36).slice(2,9);
+  const row = document.createElement('tr');
+  row.dataset.id = id;
+  row.innerHTML = `
+    <td class="p-2"><input class="input-field" data-field="nome" placeholder="Ex: Plano X" value="${defaults.nome||''}"></td>
+    <td class="p-2">
+      <select class="input-field" data-field="tipo">
+        ${PROD_TIPOS.map(t=>`<option value="${t.id}" ${defaults.tipo===t.id?'selected':''}>${t.label}</option>`).join('')}
+      </select>
+    </td>
+    <td class="p-2 text-right"><input class="input-field text-right" data-field="preco" type="number" step="0.01" value="${defaults.preco||0}"></td>
+    <td class="p-2 text-right"><input class="input-field text-right" data-field="clientes" type="number" step="1" value="${defaults.clientes||0}"></td>
+    <td class="p-2 text-right"><span data-field="receita">R$ 0,00</span></td>
+    <td class="p-2 text-right"><button class="btn btn-secondary" data-action="del">Remover</button></td>
+  `;
+  produtosBody().appendChild(row);
+  produtos.push({ id, nome: defaults.nome||'', tipo: defaults.tipo||'LIVROS', preco:+(defaults.preco||0), clientes:+(defaults.clientes||0) });
+  bindRow(row);
+  recalcProdutos();
+}
+
+function bindRow(row){
+  row.addEventListener('input', (e)=>{
+    const id = row.dataset.id;
+    const fld = e.target.dataset.field;
+    const value = fld==='nome' ? e.target.value :
+                  (fld==='tipo' ? e.target.value : parseFloat(e.target.value||0));
+    const p = produtos.find(x=>x.id===id);
+    if (!p) return;
+    p[fld] = value;
+    recalcProdutos();
+  });
+  row.addEventListener('click', (e)=>{
+    if (e.target.dataset.action==='del'){
+      const id = row.dataset.id;
+      produtos = produtos.filter(x=>x.id!==id);
+      row.remove();
+      recalcProdutos();
+    }
+  });
+}
+
+function recalcProdutos(){
+  let total = 0;
+  produtos.forEach(p=>{
+    const rec = (Number(p.preco)||0) * (Number(p.clientes)||0);
+    p.receita = rec;
+    const row = [...produtosBody().children].find(r=>r.dataset.id===p.id);
+    if (row){ row.querySelector('[data-field="receita"]').textContent = formatCurrency(rec); }
+    total += rec;
+  });
+  document.getElementById('receitaProdutos').textContent = formatCurrency(total);
+}
+
+/* =================== Tabelas / Partilhas Simples Nacional =================== */
+const tabelas = {
+  anexo1: { nome: 'Anexo I (Comércio)', faixas: [
+    { rbt12Max: 180000,  aliquotaNominal: 0.04,  parcelaDeduzir: 0,       partilha: { IRPJ: 0.055, CSLL: 0.035, Cofins: 0.1274, PIS: 0.0276, CPP: 0.415,  ICMS: 0.34  } },
+    { rbt12Max: 360000,  aliquotaNominal: 0.073, parcelaDeduzir: 5940,    partilha: { IRPJ: 0.055, CSLL: 0.035, Cofins: 0.1274, PIS: 0.0276, CPP: 0.415,  ICMS: 0.34  } },
+    { rbt12Max: 720000,  aliquotaNominal: 0.095, parcelaDeduzir: 13860,   partilha: { IRPJ: 0.055, CSLL: 0.035, Cofins: 0.1274, PIS: 0.0276, CPP: 0.42,   ICMS: 0.335 } },
+    { rbt12Max: 1800000, aliquotaNominal: 0.107, parcelaDeduzir: 22500,   partilha: { IRPJ: 0.055, CSLL: 0.035, Cofins: 0.1274, PIS: 0.0276, CPP: 0.42,   ICMS: 0.335 } },
+    { rbt12Max: 3600000, aliquotaNominal: 0.143, parcelaDeduzir: 87300,   partilha: { IRPJ: 0.055, CSLL: 0.035, Cofins: 0.1274, PIS: 0.0276, CPP: 0.42,   ICMS: 0.335 } },
+    { rbt12Max: Infinity,aliquotaNominal: 0.19,  parcelaDeduzir: 378000,  partilha: { IRPJ: 0.135, CSLL: 0.10,  Cofins: 0.2827, PIS: 0.0613, CPP: 0.421, ICMS: 0       } }
+  ] },
+  anexo3: { nome: 'Anexo III (Serviços)', faixas: [
+    { rbt12Max: 180000,  aliquotaNominal: 0.06,  parcelaDeduzir: 0,       partilha: { IRPJ: 0.04, CSLL: 0.035, Cofins: 0.1282, PIS: 0.0278, CPP: 0.434, ISS: 0.335 } },
+    { rbt12Max: 360000,  aliquotaNominal: 0.112, parcelaDeduzir: 9360,    partilha: { IRPJ: 0.04, CSLL: 0.035, Cofins: 0.1405, PIS: 0.0305, CPP: 0.434, ISS: 0.32  } },
+    { rbt12Max: 720000,  aliquotaNominal: 0.135, parcelaDeduzir: 17640,   partilha: { IRPJ: 0.04, CSLL: 0.035, Cofins: 0.1364, PIS: 0.0296, CPP: 0.434, ISS: 0.325 } },
+    { rbt12Max: 1800000, aliquotaNominal: 0.16,  parcelaDeduzir: 35640,   partilha: { IRPJ: 0.04, CSLL: 0.035, Cofins: 0.1364, PIS: 0.0296, CPP: 0.434, ISS: 0.325 } },
+    { rbt12Max: 3600000, aliquotaNominal: 0.21,  parcelaDeduzir: 125640,  partilha: { IRPJ: 0.04, CSLL: 0.035, Cofins: 0.1282, PIS: 0.0278, CPP: 0.434, ISS: 0.335 } },
+    { rbt12Max: Infinity,aliquotaNominal: 0.33,  parcelaDeduzir: 648000,  partilha: { IRPJ: 0.35, CSLL: 0.15,  Cofins: 0.1603, PIS: 0.0347, CPP: 0.305, ISS: 0   } }
+  ] },
+  anexo5: { nome: 'Anexo V (Serviços)', faixas: [
+    { rbt12Max: 180000,  aliquotaNominal: 0.155, parcelaDeduzir: 0 },
+    { rbt12Max: 360000,  aliquotaNominal: 0.18,  parcelaDeduzir: 4500 },
+    { rbt12Max: 720000,  aliquotaNominal: 0.195, parcelaDeduzir: 9900 },
+    { rbt12Max: 1800000, aliquotaNominal: 0.205, parcelaDeduzir: 17100 },
+    { rbt12Max: 3600000, aliquotaNominal: 0.23,  parcelaDeduzir: 62100 },
+    { rbt12Max: Infinity,aliquotaNominal: 0.305, parcelaDeduzir: 540000 }
+  ],
+  partilhaIlustrativa:{ IRPJ:0.04, CSLL:0.035, Cofins:0.14, PIS:0.03, CPP:0.435, ISS:0.32 } }
+};
+
+/* =================== Constantes & Limites =================== */
+const ALIQ_IRPJ = new Decimal('0.15'), ALIQ_CSLL = new Decimal('0.09'), ALIQ_ADIC_IRPJ = new Decimal('0.10');
+const ALIQ_PIS = new Decimal('0.0065'), ALIQ_COFINS = new Decimal('0.03');
+const LIMITE_BASE_MENSAL_ADICIONAL = new Decimal('20000.00');
+const BASE_SERVICOS = new Decimal('0.32'), BASE_LIVROS = new Decimal('0.08');
+const BASE_CSLL_LIVROS = new Decimal('0.12');
+const DEFAULT_ICMS_FORA = new Decimal('0.20');
+const LIMITE_RBT12_ICMS_FORA = new Decimal('3600000');    // 3,6MM
+const LIMITE_RBT12_SIMPLES_MAX = new Decimal('4800000'); // 4,8MM
+
+/* =================== Utilitários =================== */
+const round2 = (x) => new Decimal(x).toDP(2, Decimal.ROUND_HALF_UP);
+const parseCurrency = (v) => {
+  if (v==null) return 0;
+  const s=v.toString().trim();
+  if(!s) return 0;
+  if(s.includes('.')&&s.includes(',')) return (s.lastIndexOf(',')>s.lastIndexOf('.'))
+    ? parseFloat(s.replace(/\./g,'').replace(',', '.'))
+    : parseFloat(s.replace(/,/g,''));
+  return s.includes(',')?parseFloat(s.replace(/\./g,'').replace(',', '.')):parseFloat(s.replace(/,/g,''));
+};
+const localizar_faixa = (rbt12, faixas) => {
+  const RBT = new Decimal(rbt12||0);
+  for (let i=0;i<faixas.length;i++){ if (RBT.lte(faixas[i].rbt12Max)) return faixas[i]; }
+  return faixas[faixas.length-1];
+};
+const aliquota_efetiva = (rbt12, faixa) => {
+  const RBT = new Decimal(rbt12||0);
+  if (RBT.isZero() || RBT.isNaN()) return new Decimal(0);
+  const num = RBT.times(faixa.aliquotaNominal).minus(new Decimal(faixa.parcelaDeduzir));
+  return num.div(RBT);
+};
+const formatCurrency = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v));
+const formatNumber = (n, dec=2) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(n));
+
+/** Parse string BRL como "R$ 10.000,00" (com &nbsp;) para Number 10000.00 */
+function parseBRL(texto) {
+  if (texto == null || typeof texto !== 'string') return 0;
+  const s = texto.replace(/\u00A0/g, ' ').replace(/\s/g, '').replace(/R\$/gi, '').trim();
+  if (!s) return 0;
+  const normalized = s.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(normalized);
+  return Number.isNaN(n) ? 0 : n;
+}
+
+/** Receita total lida do DOM: localizar "Soma total de todos os planos" e o td à direita; fallback td com R$ e classes. */
+function getReceitaTotalFromDOM() {
+  const tfootTr = document.querySelector('table tfoot tr');
+  if (tfootTr) {
+    const tds = tfootTr.querySelectorAll('td');
+    for (let j = 0; j < tds.length; j++) {
+      if (tds[j].textContent.indexOf('Soma total de todos os planos') >= 0 && tds[j + 1]) return parseBRL(tds[j + 1].textContent);
+    }
+  }
+  const el = document.getElementById('receitaProdutos');
+  if (el && el.textContent) return parseBRL(el.textContent);
+  const all = document.querySelectorAll('td.p-2.text-right.font-bold.text-slate-900');
+  for (let i = 0; i < all.length; i++) if (all[i].textContent.indexOf('R$') >= 0) return parseBRL(all[i].textContent);
+  return 0;
+}
+
+/** Receitas por tipo lidas das linhas #produtosBody: preco*clientes por linha, tipo do select. Retorna { total, livros, jornais, streaming, scm } em Decimal. */
+function getReceitasFromProdutosByTipo() {
+  const sum = { total: new Decimal(0), livros: new Decimal(0), jornais: new Decimal(0), streaming: new Decimal(0), scm: new Decimal(0) };
+  const tbody = document.getElementById('produtosBody');
+  if (!tbody) return sum;
+  const trs = tbody.querySelectorAll('tr');
+  for (let i = 0; i < trs.length; i++) {
+    const precoEl = trs[i].querySelector('[data-field="preco"]');
+    const clientesEl = trs[i].querySelector('[data-field="clientes"]');
+    const tipoEl = trs[i].querySelector('[data-field="tipo"]');
+    const preco = Number(precoEl ? precoEl.value : 0) || 0;
+    const clientes = Number(clientesEl ? clientesEl.value : 0) || 0;
+    const receitaLinha = preco * clientes;
+    const tipo = tipoEl ? (tipoEl.value || '').trim() : '';
+    const d = new Decimal(receitaLinha);
+    sum.total = sum.total.plus(d);
+    if (tipo === 'LIVROS') sum.livros = sum.livros.plus(d);
+    else if (tipo === 'JORNAIS') sum.jornais = sum.jornais.plus(d);
+    else if (tipo === 'STREAMING') sum.streaming = sum.streaming.plus(d);
+    else if (tipo === 'SCM') sum.scm = sum.scm.plus(d);
+  }
+  return sum;
+}
+
+/* =================== Tabs =================== */
+function switchTaxTab(tab){
+  ['ibs','cbs','creditos','lucroreal'].forEach(id => {
+    document.getElementById('tab-'+id).classList.toggle('hidden', id !== tab);
+    document.querySelector(`button[data-tab='${id}']`).classList.toggle('active', id === tab);
+  });
+}
+
+/* =================== Cálculo de Cenários (14 cenários) =================== */
+const NOMES_CENARIOS = [
+  'Cenário I: Simples, Anexo III (ISS->ICMS)',
+  'Cenário II: Simples Nacional Ação Judicial',
+  'Cenário III: Simples Nacional Segregação',
+  'Cenário IV: Simples Nacional (Ação + Segregação)',
+  'Cenário V: Lucro Presumido',
+  'Cenário VI: Lucro Presumido Ação Judicial',
+  'Cenário VII: Lucro Presumido Segregação',
+  'Cenário VIII: Lucro Presumido (Ação + Segregação)',
+  'Cenário IX: Reforma Tributária',
+  'Cenário X: Reforma Tributária sem SVA',
+  'Cenário XI: Lucro Real',
+  'Cenário XII: Lucro Real Ação Judicial',
+  'Cenário XIII: Lucro Real Segregação',
+  'Cenário XIV: Lucro Real (Ação + Segregação)'
+];
+
+function calcular_cenarios(receita_mensal_manual, rbt12_val, sliderLivros, sliderServicos, valorFolha, aliqInss){
+  const usarProdutos = document.getElementById('usarProdutos').checked;
+  let Receita_total, R_LIVROS, R_JORNAIS, R_STREAMING, R_SCM;
+  if (usarProdutos) {
+    Receita_total = new Decimal(getReceitaTotalFromDOM());
+    const receitasPorTipo = getReceitasFromProdutosByTipo();
+    R_LIVROS = receitasPorTipo.livros;
+    R_JORNAIS = receitasPorTipo.jornais;
+    R_STREAMING = receitasPorTipo.streaming;
+    R_SCM = receitasPorTipo.scm;
+  } else {
+    Receita_total = new Decimal(parseCurrency(document.getElementById('receitaMensal').value) || 0);
+    R_LIVROS = new Decimal(0);
+    R_JORNAIS = new Decimal(0);
+    R_STREAMING = new Decimal(0);
+    R_SCM = Receita_total;
+  }
+  const rbt12Preenchido = rbt12_val != null && rbt12_val !== '' && !Number.isNaN(Number(parseCurrency(rbt12_val)));
+  const RBT = rbt12Preenchido ? new Decimal(parseCurrency(rbt12_val)) : Receita_total.times(12);
+
+  const INSS = new Decimal(valorFolha).times(new Decimal(aliqInss).div(100));
+  const aliqIcmsForaPct = parseCurrency(document.getElementById('aliqIcmsFora')?.value ?? 20);
+  const aliqIcmsFora = (aliqIcmsForaPct <= 0 ? DEFAULT_ICMS_FORA : new Decimal(aliqIcmsForaPct).div(100));
+
+  const faixa_i = localizar_faixa(RBT.toNumber(), tabelas.anexo1.faixas);
+  const faixa_iii = localizar_faixa(RBT.toNumber(), tabelas.anexo3.faixas);
+  const AE_I = aliquota_efetiva(RBT, faixa_i);
+  const AE_III = aliquota_efetiva(RBT, faixa_iii);
+  const partI = faixa_i.partilha;
+  const partIII = faixa_iii.partilha;
+  const percICMS_I = partI.ICMS || 0;
+  const percISS_III = partIII.ISS || 0;
+
+  const toNumObj = (o) => Object.fromEntries(Object.entries(o).map(([k,v])=>[k, round2(v).toNumber()]));
+  const memoriaDetalhes = {};
+  const resultado = {};
+  const entradas = {
+    receita_base: Receita_total.toFixed(2),
+    rbt12: RBT.toFixed(2),
+    livros: R_LIVROS.toFixed(2), jornais: R_JORNAIS.toFixed(2), streaming: R_STREAMING.toFixed(2), scm: R_SCM.toFixed(2),
+    aliqIcmsFora: aliqIcmsForaPct, valorFolha, aliqInss
+  };
+
+  // --- Cenário I: Simples, Anexo III (ISS->ICMS) ---
+  const DAS_III = Receita_total.times(AE_III);
+  const ISS_parcela = Receita_total.times(AE_III).times(percISS_III);
+  const ICMS_true = Receita_total.times(AE_I).times(percICMS_I);
+  const C1_total = DAS_III.minus(ISS_parcela).plus(ICMS_true);
+  const compDAS_III = {
+    IRPJ: DAS_III.times(partIII.IRPJ||0), CSLL: DAS_III.times(partIII.CSLL||0),
+    PIS: DAS_III.times(partIII.PIS||0), Cofins: DAS_III.times(partIII.Cofins||0), CPP: DAS_III.times(partIII.CPP||0)
+  };
+  memoriaDetalhes[NOMES_CENARIOS[0]] = {
+    valor: round2(C1_total).toNumber(),
+    detalhamento: toNumObj({ ...compDAS_III, ISS: 0, ICMS: ICMS_true }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[0]] = memoriaDetalhes[NOMES_CENARIOS[0]].valor;
+
+  // --- Cenário II: Simples Nacional Ação Judicial ---
+  const C2_total = DAS_III.minus(ISS_parcela);
+  memoriaDetalhes[NOMES_CENARIOS[1]] = {
+    valor: round2(C2_total).toNumber(),
+    detalhamento: toNumObj({ ...compDAS_III, ISS: 0, ICMS: 0 }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[1]] = memoriaDetalhes[NOMES_CENARIOS[1]].valor;
+
+  // --- Cenário III: Simples Nacional Segregação ---
+  const AE_I_sem_ICMS = AE_I.times(1 - percICMS_I);
+  const AE_III_sem_ISS = AE_III.times(1 - percISS_III);
+  const Valor_LIVROS = R_LIVROS.times(AE_I_sem_ICMS);
+  const Valor_JORNAIS = R_JORNAIS.times(AE_I_sem_ICMS);
+  const Valor_STREAMING = R_STREAMING.times(AE_III_sem_ISS);
+  const DAS_SCM = R_SCM.times(AE_III);
+  const ISS_SCM = R_SCM.times(AE_III).times(percISS_III);
+  const ICMS_SCM = R_SCM.times(AE_I).times(percICMS_I);
+  const Valor_SCM_III = DAS_SCM.minus(ISS_SCM).plus(ICMS_SCM);
+  const C3_total = Valor_LIVROS.plus(Valor_JORNAIS).plus(Valor_STREAMING).plus(Valor_SCM_III);
+  memoriaDetalhes[NOMES_CENARIOS[2]] = {
+    valor: round2(C3_total).toNumber(),
+    detalhamento: toNumObj({ Valor_LIVROS, Valor_JORNAIS, Valor_STREAMING, Valor_SCM: Valor_SCM_III }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[2]] = memoriaDetalhes[NOMES_CENARIOS[2]].valor;
+
+  // --- Cenário IV: Simples Nacional (Ação + Segregação) ---
+  const Valor_SCM_IV = DAS_SCM.minus(ISS_SCM);
+  const C4_total = Valor_LIVROS.plus(Valor_JORNAIS).plus(Valor_STREAMING).plus(Valor_SCM_IV);
+  memoriaDetalhes[NOMES_CENARIOS[3]] = {
+    valor: round2(C4_total).toNumber(),
+    detalhamento: toNumObj({ Valor_LIVROS, Valor_JORNAIS, Valor_STREAMING, Valor_SCM: Valor_SCM_IV }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[3]] = memoriaDetalhes[NOMES_CENARIOS[3]].valor;
+
+  // --- Cenário V: Lucro Presumido ---
+  const C5_ICMS = Receita_total.times(aliqIcmsFora);
+  const C5_PIS = Receita_total.times(ALIQ_PIS);
+  const C5_COFINS = Receita_total.times(ALIQ_COFINS);
+  const basePresumido = Receita_total.times(BASE_SERVICOS);
+  const C5_IRPJ = basePresumido.times(ALIQ_IRPJ);
+  const C5_CSLL = basePresumido.times(ALIQ_CSLL);
+  const C5_Adicional = basePresumido.gt(LIMITE_BASE_MENSAL_ADICIONAL) ? basePresumido.minus(LIMITE_BASE_MENSAL_ADICIONAL).times(ALIQ_ADIC_IRPJ) : new Decimal(0);
+  const C5_total = C5_ICMS.plus(C5_PIS).plus(C5_COFINS).plus(C5_IRPJ).plus(C5_CSLL).plus(C5_Adicional).plus(INSS);
+  memoriaDetalhes[NOMES_CENARIOS[4]] = {
+    valor: round2(C5_total).toNumber(),
+    detalhamento: toNumObj({ ICMS: C5_ICMS, PIS: C5_PIS, COFINS: C5_COFINS, IRPJ: C5_IRPJ.plus(C5_Adicional), CSLL: C5_CSLL, INSS }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[4]] = memoriaDetalhes[NOMES_CENARIOS[4]].valor;
+
+  // --- Cenário VI: Lucro Presumido Ação Judicial ---
+  const C6_total = C5_PIS.plus(C5_COFINS).plus(C5_IRPJ).plus(C5_CSLL).plus(C5_Adicional).plus(INSS);
+  memoriaDetalhes[NOMES_CENARIOS[5]] = {
+    valor: round2(C6_total).toNumber(),
+    detalhamento: toNumObj({ ICMS: 0, PIS: C5_PIS, COFINS: C5_COFINS, IRPJ: C5_IRPJ.plus(C5_Adicional), CSLL: C5_CSLL, INSS }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[5]] = memoriaDetalhes[NOMES_CENARIOS[5]].valor;
+
+  // --- Cenário VII: Lucro Presumido Segregação ---
+  const irpj_livros = R_LIVROS.times(0.08).times(ALIQ_IRPJ);
+  const csll_livros = R_LIVROS.times(0.12).times(ALIQ_CSLL);
+  const irpj_jornais = R_JORNAIS.times(0.08).times(ALIQ_IRPJ);
+  const csll_jornais = R_JORNAIS.times(0.12).times(ALIQ_CSLL);
+  const pis_jornais = R_JORNAIS.times(ALIQ_PIS);
+  const cofins_jornais = R_JORNAIS.times(ALIQ_COFINS);
+  const irpj_streaming = R_STREAMING.times(0.32).times(ALIQ_IRPJ);
+  const csll_streaming = R_STREAMING.times(0.32).times(ALIQ_CSLL);
+  const pis_streaming = R_STREAMING.times(ALIQ_PIS);
+  const cofins_streaming = R_STREAMING.times(ALIQ_COFINS);
+  const icms_scm_vii = R_SCM.times(aliqIcmsFora);
+  const pis_scm = R_SCM.times(ALIQ_PIS);
+  const cofins_scm = R_SCM.times(ALIQ_COFINS);
+  const irpj_scm = R_SCM.times(0.32).times(ALIQ_IRPJ);
+  const csll_scm = R_SCM.times(0.32).times(ALIQ_CSLL);
+  const base_comercio = R_LIVROS.plus(R_JORNAIS).times(0.08);
+  const base_servico = R_STREAMING.plus(R_SCM).times(0.32);
+  const Adicional_VII = base_comercio.plus(base_servico).gt(LIMITE_BASE_MENSAL_ADICIONAL)
+    ? base_comercio.plus(base_servico).minus(LIMITE_BASE_MENSAL_ADICIONAL).times(ALIQ_ADIC_IRPJ) : new Decimal(0);
+  const C7_total = irpj_livros.plus(csll_livros).plus(irpj_jornais).plus(csll_jornais).plus(pis_jornais).plus(cofins_jornais)
+    .plus(irpj_streaming).plus(csll_streaming).plus(pis_streaming).plus(cofins_streaming)
+    .plus(icms_scm_vii).plus(pis_scm).plus(cofins_scm).plus(irpj_scm).plus(csll_scm).plus(Adicional_VII).plus(INSS);
+  memoriaDetalhes[NOMES_CENARIOS[6]] = {
+    valor: round2(C7_total).toNumber(),
+    detalhamento: toNumObj({ IRPJ: irpj_livros.plus(irpj_jornais).plus(irpj_streaming).plus(irpj_scm).plus(Adicional_VII), CSLL: csll_livros.plus(csll_jornais).plus(csll_streaming).plus(csll_scm), PIS: pis_jornais.plus(pis_streaming).plus(pis_scm), COFINS: cofins_jornais.plus(cofins_streaming).plus(cofins_scm), ICMS: icms_scm_vii, INSS }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[6]] = memoriaDetalhes[NOMES_CENARIOS[6]].valor;
+
+  // --- Cenário VIII: Lucro Presumido (Ação + Segregação) ---
+  const C8_total = irpj_livros.plus(csll_livros).plus(irpj_jornais).plus(csll_jornais).plus(pis_jornais).plus(cofins_jornais)
+    .plus(irpj_streaming).plus(csll_streaming).plus(pis_streaming).plus(cofins_streaming)
+    .plus(0).plus(pis_scm).plus(cofins_scm).plus(irpj_scm).plus(csll_scm).plus(Adicional_VII).plus(INSS);
+  memoriaDetalhes[NOMES_CENARIOS[7]] = {
+    valor: round2(C8_total).toNumber(),
+    detalhamento: toNumObj({ IRPJ: irpj_livros.plus(irpj_jornais).plus(irpj_streaming).plus(irpj_scm).plus(Adicional_VII), CSLL: csll_livros.plus(csll_jornais).plus(csll_streaming).plus(csll_scm), PIS: pis_jornais.plus(pis_streaming).plus(pis_scm), COFINS: cofins_jornais.plus(cofins_streaming).plus(cofins_scm), ICMS: 0, INSS }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[7]] = memoriaDetalhes[NOMES_CENARIOS[7]].valor;
+
+  // --- IBS/CBS (Reforma): Receita_base_reforma = Receita_total, BaseCredito = comprasMensais ---
+  const aliqIBS = new Decimal(parseCurrency(document.getElementById('aliqIBS')?.value ?? 0)).div(100);
+  const aliqCBS = new Decimal(parseCurrency(document.getElementById('aliqCBS')?.value ?? 0)).div(100);
+  const comprasMensaisRaw = parseCurrency(document.getElementById('comprasMensais')?.value ?? '');
+  const BaseCredito = (comprasMensaisRaw !== 0 && !Number.isNaN(comprasMensaisRaw)) ? comprasMensaisRaw : 4000;
+  const comprasMensais = new Decimal(BaseCredito);
+  const Receita_base_reforma = Receita_total;
+  const DebitoIBS = Receita_base_reforma.times(aliqIBS);
+  const CreditoIBS = comprasMensais.times(aliqIBS);
+  const IBS_devido = Decimal.max(DebitoIBS.minus(CreditoIBS), 0);
+  const DebitoCBS = Receita_base_reforma.times(aliqCBS);
+  const CreditoCBS = comprasMensais.times(aliqCBS);
+  const CBS_devido = Decimal.max(DebitoCBS.minus(CreditoCBS), 0);
+
+  // --- Cenário IX: Reforma Tributária (IRPJ/CSLL/Adicional iguais ao V) ---
+  const C9_total = IBS_devido.plus(CBS_devido).plus(C5_IRPJ).plus(C5_CSLL).plus(C5_Adicional).plus(INSS);
+  memoriaDetalhes[NOMES_CENARIOS[8]] = {
+    valor: round2(C9_total).toNumber(),
+    detalhamento: toNumObj({ IBS: IBS_devido, CBS: CBS_devido, IRPJ: C5_IRPJ.plus(C5_Adicional), CSLL: C5_CSLL, INSS }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[8]] = memoriaDetalhes[NOMES_CENARIOS[8]].valor;
+
+  // --- Cenário X: Reforma Tributária sem SVA (IRPJ/CSLL/Adicional iguais ao VII) ---
+  const irpj_total_vii = irpj_livros.plus(irpj_jornais).plus(irpj_streaming).plus(irpj_scm).plus(Adicional_VII);
+  const csll_total_vii = csll_livros.plus(csll_jornais).plus(csll_streaming).plus(csll_scm);
+  const C10_total = IBS_devido.plus(CBS_devido).plus(irpj_total_vii).plus(csll_total_vii).plus(INSS);
+  memoriaDetalhes[NOMES_CENARIOS[9]] = {
+    valor: round2(C10_total).toNumber(),
+    detalhamento: toNumObj({ IBS: IBS_devido, CBS: CBS_devido, IRPJ: irpj_total_vii, CSLL: csll_total_vii, INSS }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[9]] = memoriaDetalhes[NOMES_CENARIOS[9]].valor;
+
+  // --- Lucro Real: parâmetros ---
+  const lrDeducoes = new Decimal(parseCurrency(document.getElementById('lrDeducoes')?.value ?? 0));
+  const lrCPV = new Decimal(parseCurrency(document.getElementById('lrCPV')?.value ?? 0));
+  const lrDespesasOp = new Decimal(parseCurrency(document.getElementById('lrDespesasOp')?.value ?? 0));
+  const lrOutrasRec = new Decimal(parseCurrency(document.getElementById('lrOutrasRec')?.value ?? 0));
+  const lrOutrasDesp = new Decimal(parseCurrency(document.getElementById('lrOutrasDesp')?.value ?? 0));
+
+  // --- Cenário XI: Lucro Real ---
+  const ICMS_total_XI = Receita_total.times(aliqIcmsFora);
+  const PIS_total_XI = Receita_total.times(ALIQ_PIS);
+  const COFINS_total_XI = Receita_total.times(ALIQ_COFINS);
+  const Lucro_Liquido_XI = Receita_total
+    .minus(ICMS_total_XI).minus(PIS_total_XI).minus(COFINS_total_XI)
+    .minus(lrDeducoes).minus(lrCPV).minus(lrDespesasOp).minus(lrOutrasDesp).minus(INSS)
+    .plus(lrOutrasRec);
+  const LL_pos_XI = Decimal.max(Lucro_Liquido_XI, 0);
+  const IRPJ_XI = LL_pos_XI.times(ALIQ_IRPJ);
+  const CSLL_XI = LL_pos_XI.times(ALIQ_CSLL);
+  const Adicional_XI = LL_pos_XI.gt(LIMITE_BASE_MENSAL_ADICIONAL) ? LL_pos_XI.minus(LIMITE_BASE_MENSAL_ADICIONAL).times(ALIQ_ADIC_IRPJ) : new Decimal(0);
+  const C11_total = ICMS_total_XI.plus(PIS_total_XI).plus(COFINS_total_XI).plus(INSS).plus(IRPJ_XI).plus(CSLL_XI).plus(Adicional_XI);
+  memoriaDetalhes[NOMES_CENARIOS[10]] = {
+    valor: round2(C11_total).toNumber(),
+    detalhamento: toNumObj({ ICMS: ICMS_total_XI, PIS: PIS_total_XI, COFINS: COFINS_total_XI, INSS, IRPJ: IRPJ_XI.plus(Adicional_XI), CSLL: CSLL_XI }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[10]] = memoriaDetalhes[NOMES_CENARIOS[10]].valor;
+
+  // --- Cenário XII: Lucro Real Ação Judicial (ICMS imune: não subtrai ICMS da base) ---
+  const ICMS_total_XII = new Decimal(0);
+  const Lucro_Liquido_XII = Receita_total
+    .minus(PIS_total_XI).minus(COFINS_total_XI)
+    .minus(lrDeducoes).minus(lrCPV).minus(lrDespesasOp).minus(lrOutrasDesp).minus(INSS)
+    .plus(lrOutrasRec);
+  const LL_pos_XII = Decimal.max(Lucro_Liquido_XII, 0);
+  const IRPJ_XII = LL_pos_XII.times(ALIQ_IRPJ);
+  const CSLL_XII = LL_pos_XII.times(ALIQ_CSLL);
+  const Adicional_XII = LL_pos_XII.gt(LIMITE_BASE_MENSAL_ADICIONAL) ? LL_pos_XII.minus(LIMITE_BASE_MENSAL_ADICIONAL).times(ALIQ_ADIC_IRPJ) : new Decimal(0);
+  const C12_total = PIS_total_XI.plus(COFINS_total_XI).plus(INSS).plus(IRPJ_XII).plus(CSLL_XII).plus(Adicional_XII);
+  memoriaDetalhes[NOMES_CENARIOS[11]] = {
+    valor: round2(C12_total).toNumber(),
+    detalhamento: toNumObj({ ICMS: ICMS_total_XII, PIS: PIS_total_XI, COFINS: COFINS_total_XI, INSS, IRPJ: IRPJ_XII.plus(Adicional_XII), CSLL: CSLL_XII }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[11]] = memoriaDetalhes[NOMES_CENARIOS[11]].valor;
+
+  // --- Cenário XIII: Lucro Real Segregação (PIS/COFINS não-cumulativo onde aplicável) ---
+  const ALIQ_PIS_NC = new Decimal('0.0165');
+  const ALIQ_COFINS_NC = new Decimal('0.076');
+  const despRateadaStreaming = lrDespesasOp.times(R_STREAMING).div(Receita_total.isZero() ? 1 : Receita_total);
+  const despRateadaSCM = lrDespesasOp.times(R_SCM).div(Receita_total.isZero() ? 1 : Receita_total);
+  const Base_PISCOF_streaming = Decimal.max(R_STREAMING.minus(despRateadaStreaming), 0);
+  const PIS_streaming = Base_PISCOF_streaming.times(ALIQ_PIS_NC);
+  const COFINS_streaming = Base_PISCOF_streaming.times(ALIQ_COFINS_NC);
+  const ICMS_scm_xiii = R_SCM.times(aliqIcmsFora);
+  const Base_PISCOF_scm = Decimal.max(R_SCM.minus(ICMS_scm_xiii).minus(despRateadaSCM), 0);
+  const PIS_scm_lr = Base_PISCOF_scm.times(ALIQ_PIS_NC);
+  const COFINS_scm_lr = Base_PISCOF_scm.times(ALIQ_COFINS_NC);
+  const PIS_jornais_lr = R_JORNAIS.times(ALIQ_PIS);
+  const COFINS_jornais_lr = R_JORNAIS.times(ALIQ_COFINS);
+  const ICMS_total_XIII = ICMS_scm_xiii;
+  const PIS_total_XIII = PIS_streaming.plus(PIS_scm_lr).plus(PIS_jornais_lr);
+  const COFINS_total_XIII = COFINS_streaming.plus(COFINS_scm_lr).plus(COFINS_jornais_lr);
+  const Lucro_Liquido_XIII = Receita_total
+    .minus(ICMS_total_XIII).minus(PIS_total_XIII).minus(COFINS_total_XIII)
+    .minus(lrDeducoes).minus(lrCPV).minus(lrDespesasOp).minus(lrOutrasDesp).minus(INSS)
+    .plus(lrOutrasRec);
+  const LL_pos_XIII = Decimal.max(Lucro_Liquido_XIII, 0);
+  const IRPJ_XIII = LL_pos_XIII.times(ALIQ_IRPJ);
+  const CSLL_XIII = LL_pos_XIII.times(ALIQ_CSLL);
+  const Adicional_XIII = LL_pos_XIII.gt(LIMITE_BASE_MENSAL_ADICIONAL) ? LL_pos_XIII.minus(LIMITE_BASE_MENSAL_ADICIONAL).times(ALIQ_ADIC_IRPJ) : new Decimal(0);
+  const C13_total = ICMS_total_XIII.plus(PIS_total_XIII).plus(COFINS_total_XIII).plus(INSS).plus(IRPJ_XIII).plus(CSLL_XIII).plus(Adicional_XIII);
+  memoriaDetalhes[NOMES_CENARIOS[12]] = {
+    valor: round2(C13_total).toNumber(),
+    detalhamento: toNumObj({ ICMS: ICMS_total_XIII, PIS: PIS_total_XIII, COFINS: COFINS_total_XIII, INSS, IRPJ: IRPJ_XIII.plus(Adicional_XIII), CSLL: CSLL_XIII }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[12]] = memoriaDetalhes[NOMES_CENARIOS[12]].valor;
+
+  // --- Cenário XIV: Lucro Real (Ação + Segregação) - SCM sem ICMS ---
+  const Base_PISCOF_scm_xiv = Decimal.max(R_SCM.minus(despRateadaSCM), 0);
+  const PIS_scm_xiv = Base_PISCOF_scm_xiv.times(ALIQ_PIS_NC);
+  const COFINS_scm_xiv = Base_PISCOF_scm_xiv.times(ALIQ_COFINS_NC);
+  const PIS_total_XIV = PIS_streaming.plus(PIS_scm_xiv).plus(PIS_jornais_lr);
+  const COFINS_total_XIV = COFINS_streaming.plus(COFINS_scm_xiv).plus(COFINS_jornais_lr);
+  const Lucro_Liquido_XIV = Receita_total
+    .minus(0).minus(PIS_total_XIV).minus(COFINS_total_XIV)
+    .minus(lrDeducoes).minus(lrCPV).minus(lrDespesasOp).minus(lrOutrasDesp).minus(INSS)
+    .plus(lrOutrasRec);
+  const LL_pos_XIV = Decimal.max(Lucro_Liquido_XIV, 0);
+  const IRPJ_XIV = LL_pos_XIV.times(ALIQ_IRPJ);
+  const CSLL_XIV = LL_pos_XIV.times(ALIQ_CSLL);
+  const Adicional_XIV = LL_pos_XIV.gt(LIMITE_BASE_MENSAL_ADICIONAL) ? LL_pos_XIV.minus(LIMITE_BASE_MENSAL_ADICIONAL).times(ALIQ_ADIC_IRPJ) : new Decimal(0);
+  const C14_total = PIS_total_XIV.plus(COFINS_total_XIV).plus(INSS).plus(IRPJ_XIV).plus(CSLL_XIV).plus(Adicional_XIV);
+  memoriaDetalhes[NOMES_CENARIOS[13]] = {
+    valor: round2(C14_total).toNumber(),
+    detalhamento: toNumObj({ ICMS: 0, PIS: PIS_total_XIV, COFINS: COFINS_total_XIV, INSS, IRPJ: IRPJ_XIV.plus(Adicional_XIV), CSLL: CSLL_XIV }),
+    entradas
+  };
+  resultado[NOMES_CENARIOS[13]] = memoriaDetalhes[NOMES_CENARIOS[13]].valor;
+
+  const ultrapassa48 = RBT.gt(LIMITE_RBT12_SIMPLES_MAX);
+  const ultrapassa36 = RBT.gt(LIMITE_RBT12_ICMS_FORA);
+  const memoria = { entradas, memoriaDetalhes };
+
+  return { resultado, memoria, flags: { ultrapassa36, ultrapassa48 } };
+}
+
+/* =================== Dashboard =================== */
+function findScenarios(resultado) {
+  const entries = Object.entries(resultado);
+  if (entries.length === 0) return { best: null, worst: null };
+  const best = entries.reduce((b, c) => c[1] < b[1] ? c : b, entries[0]);
+  const worst = entries.reduce((w, c) => c[1] > w[1] ? c : w, entries[0]);
+  return { best, worst };
+}
+
+function renderKPIs(best, worst) {
+    if (!best || !worst) {
+        document.getElementById('kpi-best-scenario').textContent = '-';
+        document.getElementById('kpi-lowest-tax').textContent = '-';
+        document.getElementById('kpi-savings').textContent = '-';
+        return;
+    }
+    document.getElementById('kpi-best-scenario').textContent = best[0].indexOf(':') >= 0 ? best[0].split(':')[0].trim() : best[0];
+    document.getElementById('kpi-lowest-tax').textContent = formatCurrency(best[1]);
+    const savings = new Decimal(worst[1]).minus(best[1]);
+    document.getElementById('kpi-savings').textContent = formatCurrency(savings);
+}
+
+function renderDashboard(output, bestScenarioName){
+  const ctx = document.getElementById('scenarioChart').getContext('2d');
+  if (scenarioChart) scenarioChart.destroy();
+
+  const labels = Object.keys(output.resultado);
+  const bg = labels.map(key => key === bestScenarioName ? 'rgba(34, 197, 94, 0.6)' : 'rgba(99, 102, 241, 0.6)');
+  const br = labels.map(key => key === bestScenarioName ? 'rgba(22, 163, 74, 1)' : 'rgba(79, 70, 229, 1)');
+
+  scenarioChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels.map(k => (k.indexOf(':') >= 0 ? k.split(':')[0].trim() : k)),
+      datasets: [{ label: 'Valor do Imposto (R$)', data: Object.values(output.resultado), backgroundColor: bg, borderColor: br, borderWidth: 1 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, ticks: { callback: v => formatCurrency(v) } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${formatCurrency(c.raw)}` } } }
+    }
+  });
+}
+
+function renderCompositionChart(details) {
+    const ctx = document.getElementById('compositionChart').getContext('2d');
+    if(compositionChart) compositionChart.destroy();
+
+    const data = { labels: [], values: [] };
+    if(details) {
+        for(const [key, value] of Object.entries(details)) {
+            if(value > 0.005) { // Threshold para não poluir
+                data.labels.push(key);
+                data.values.push(value);
+            }
+        }
+    }
+
+    compositionChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                label: 'Composição',
+                data: data.values,
+                backgroundColor: ['#4f46e5', '#34d399', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6', '#ec4899'],
+                hoverOffset: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top' },
+                tooltip: { callbacks: { label: c => `${c.label}: ${formatCurrency(c.raw)}` } }
+            }
+        }
+    });
+}
+
+
+/* =================== Relatório =================== */
+function detalhamentoTabela(obj){
+  let mem = `Item`.padEnd(40)+`Valor (R$)`.padStart(18)+`\n`;
+  mem += `--------------------------------------------------------------\n`;
+  const walk = (prefix, o) => {
+    Object.entries(o).forEach(([k,v])=>{
+      if(typeof v === 'number'){
+        mem += `${(prefix?prefix+' - ':'')+k}`.padEnd(40)+`${formatNumber(v)}`.padStart(18)+`\n`;
+      } else if (typeof v === 'object' && v !== null){
+        mem += `${(prefix?prefix+' - ':'')+k}\n`;
+        walk('  ' + (prefix?prefix+' - ':''), v);
+      }
+    });
+  };
+  walk('', obj);
+  return mem;
+}
+
+function renderReport(output, memoria, bestScenarioName){
+  const container = document.getElementById('report-container');
+  container.innerHTML = '';
+  const receitaBase = new Decimal(memoria.entradas.receita_base || 10000);
+  const blocks = [];
+  Object.entries(output.resultado).forEach(([key, value], index) => {
+    const aliq = receitaBase.isZero() ? 0 : (new Decimal(value).div(receitaBase)).times(100).toDP(2).toNumber();
+    const det = memoria.memoriaDetalhes && memoria.memoriaDetalhes[key];
+    const detalhamento = det ? det.detalhamento : {};
+    const entradasDet = det ? det.entradas : memoria.entradas;
+    const safeId = 'details-' + key.replace(/[^a-zA-Z0-9]/g, '_') + '-' + index;
+    blocks.push(`
+      <div>
+        <div class="flex justify-between items-center">
+          <h4>${key}</h4>
+          <span class="details-btn" onclick="toggleDetails('${safeId}')">Ver Detalhes</span>
+        </div>
+        <p class="text-slate-600 mt-1">Imposto total: <span class="highlight">${formatCurrency(value)}</span> • Alíquota efetiva: <span class="highlight">${formatNumber(aliq)}%</span></p>
+        <div id="${safeId}" class="memory-box hidden text-sm"><pre>${detalhamentoTabela({ Entradas: entradasDet, Detalhamento: detalhamento })}</pre></div>
+      </div>`);
+  });
+  container.innerHTML = blocks.join('');
+
+  if (bestScenarioName){
+    const bestValue = output.resultado[bestScenarioName];
+    container.innerHTML += `<div class="mt-8 pt-6 border-t-2 border-indigo-200 bg-indigo-50 p-6 rounded-lg">
+      <h4 class="text-indigo-800 text-lg">Recomendação</h4>
+      <p class="text-base">Cenário mais vantajoso: <span class="highlight font-bold">${bestScenarioName}</span> → <span class="highlight font-bold">${formatCurrency(bestValue)}</span>.</p>
+    </div>`;
+  }
+}
+
+/* =================== Exportação =================== */
+async function generatePDF(){
+  const resultsContent = document.getElementById('results-content');
+  if (!resultsContent || resultsContent.classList.contains('hidden')) return;
+
+  const chartCanvas = document.getElementById('scenarioChart');
+  const chartImageData = chartCanvas ? chartCanvas.toDataURL('image/png', 1.0) : null;
+
+  const bigCanvas = await html2canvas(resultsContent, {
+    scale: 2, useCORS: true, backgroundColor: '#ffffff',
+    onclone: (doc) => {
+      doc.querySelectorAll('.memory-box').forEach(box => { box.style.display = box.classList.contains('hidden') ? 'none' : 'block'; });
+      if (chartImageData) {
+        doc.querySelectorAll('#dashboard-section canvas').forEach(c => { c.style.display = 'none'; });
+      }
+    }
+  });
+
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 36;
+  const contentWidth = pageWidth - margin * 2;
+
+  const title = 'Relatório de Planejamento Tributário';
+  const nowStr = new Date().toLocaleString('pt-BR');
+  pdf.setFont('helvetica', 'bold'); pdf.setFontSize(14);
+  pdf.text(title, margin, margin + 8);
+  pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
+  pdf.text(`Gerado em: ${nowStr}`, margin, margin + 24);
+
+  let cursorY = margin + 40;
+  if (chartImageData && chartCanvas) {
+    const chartWidth = contentWidth;
+    const chartHeight = chartWidth * (chartCanvas.height / chartCanvas.width);
+    pdf.addImage(chartImageData, 'PNG', margin, cursorY, chartWidth, chartHeight);
+    cursorY += chartHeight + 16;
+  }
+
+  const sliceCanvas = document.createElement('canvas');
+  const sliceCtx = sliceCanvas.getContext('2d');
+  const scale = contentWidth / bigCanvas.width;
+  let availableHeight = pageHeight - cursorY - margin;
+  const sliceHeightPx = Math.floor(availableHeight / scale);
+
+  let renderedPx = 0;
+  let firstPage = true;
+  while (renderedPx < bigCanvas.height) {
+    const remainingPx = bigCanvas.height - renderedPx;
+    const currentSlicePx = Math.min(sliceHeightPx, remainingPx);
+
+    sliceCanvas.width = bigCanvas.width;
+    sliceCanvas.height = currentSlicePx;
+    sliceCtx.clearRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+    sliceCtx.drawImage(bigCanvas, 0, renderedPx, bigCanvas.width, currentSlicePx, 0, 0, sliceCanvas.width, sliceCanvas.height);
+
+    const sliceImgData = sliceCanvas.toDataURL('image/png', 1.0);
+    const sliceHeightPt = currentSlicePx * scale;
+
+    if (firstPage) {
+      pdf.addImage(sliceImgData, 'PNG', margin, cursorY, contentWidth, sliceHeightPt);
+      firstPage = false;
+    } else {
+      pdf.addPage();
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(12);
+      pdf.text(title, margin, margin + 6);
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9);
+      pdf.text(`Gerado em: ${nowStr}`, margin, margin + 20);
+      pdf.addImage(sliceImgData, 'PNG', margin, margin + 30, contentWidth, sliceHeightPt);
+    }
+    renderedPx += currentSlicePx;
+    availableHeight = pageHeight - (margin + 30) - margin;
+  }
+  pdf.save('planejamento-tributario.pdf');
+}
+
+function generateFile(){
+  const chartImage = document.getElementById('scenarioChart').toDataURL('image/png');
+  const resultsClone = document.getElementById('results-content').cloneNode(true);
+  resultsClone.querySelectorAll('.details-btn, #generateFileBtn, #generatePdfBtn').forEach(btn => btn.remove());
+  resultsClone.querySelectorAll('.memory-box').forEach(box => box.classList.remove('hidden'));
+
+  const content = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Relatório de Planejamento Tributário</title>
+  <script src="https://cdn.tailwindcss.com"><\/script> 
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; } .card { background-color: #fff; border-radius: 0.75rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -2px rgba(0,0,0,.05); } .report-section h4 { font-size: 1.1rem; font-weight: 600; color: #3730a3; margin-top: 1rem; border-bottom: 2px solid #c7d2fe; padding-bottom: .5rem; } .report-section .highlight { font-weight: 600; color: #4338ca; } .memory-box { background-color: #f8fafc; border: 1px solid #e2e8f0; padding: 1rem; margin-top: .75rem; border-radius: .5rem; font-family: monospace; white-space: pre-wrap; font-size: 0.8rem;} .results-table { border-collapse: collapse; } .results-table th, .results-table td { border-bottom: 1px solid #e5e7eb; }
+  </style>
+</head>
+<body class="bg-slate-100 p-4 md:p-8">
+  <div class="card w-full max-w-5xl p-6 md:p-8 mx-auto">
+    <div class="text-center mb-8">
+      <h1 class="text-2xl md:text-3xl font-bold text-slate-800">Relatório de Planejamento Tributário</h1>
+    </div>
+    ${resultsClone.innerHTML.replace(/<canvas id="scenarioChart".*?<\/canvas>/, `<img src="${chartImage}" alt="Gráfico" class="w-full h-auto" />`).replace(/<canvas id="compositionChart".*?<\/canvas>/, '')}
+  </div>
+</body>
+</html>`;
+  const blob = new Blob([content], { type: 'text/html' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'planejamento-tributario.html'; a.click(); URL.revokeObjectURL(a.href);
+}
+
+/* =================== UI =================== */
+window.toggleDetails = (id) => { document.getElementById(id).classList.toggle('hidden'); };
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  const calculateBtn = document.getElementById('calculateBtn');
+  const resultsDiv = document.getElementById('results');
+  const resultsContent = document.getElementById('results-content');
+  const resultsTableBody = document.getElementById('results-table-body');
+  const loader = document.getElementById('loader');
+  const thresholdNotice = document.getElementById('thresholdNotice');
+
+  document.getElementById('addProduto').addEventListener('click', ()=> addProdutoRow());
+  addProdutoRow({ nome:'Jornal A', tipo:'JORNAIS', preco:5, clientes:200 });
+  addProdutoRow({ nome:'Livro A', tipo:'LIVROS', preco:120, clientes:20 });
+  addProdutoRow({ nome:'Streaming', tipo:'STREAMING', preco:39.9, clientes:100 });
+  addProdutoRow({ nome:'SCM Fixo', tipo:'SCM', preco:49.9, clientes:80 });
+  document.getElementById('usarProdutos').checked = true;
+
+  function setThresholdNotice(flags){
+    thresholdNotice.classList.add('hidden');
+    thresholdNotice.textContent = '';
+    if (flags.ultrapassa48){
+      thresholdNotice.textContent = 'RBT12 > R$ 4,8 mi: Simples indisponível. Exibindo Presumido, Real e Reforma.';
+      thresholdNotice.classList.remove('hidden');
+    } else if (flags.ultrapassa36){
+      thresholdNotice.textContent = 'RBT12 > R$ 3,6 mi: ICMS/ISS por fora do DAS conforme parâmetros.';
+      thresholdNotice.classList.remove('hidden');
+    }
+  }
+
+  document.getElementById('generateFileBtn').addEventListener('click', generateFile);
+  document.getElementById('generatePdfBtn').addEventListener('click', generatePDF);
+
+  function executaCalculo() {
+    resultsContent.classList.add('hidden');
+    loader.classList.remove('hidden');
+    setTimeout(function() {
+      const receitaMensal = parseCurrency(document.getElementById('receitaMensal').value);
+      const rbt12Val = document.getElementById('rbt12').value.trim();
+      const rbt12 = rbt12Val ? parseCurrency(rbt12Val) : null;
+      const pLiv = 0.6; const pSrv = 0.4;
+      const valorFolha = parseCurrency(document.getElementById('valorFolha').value);
+      const aliqInss = parseCurrency(document.getElementById('aliqInss').value);
+
+      const { resultado, memoria, flags } = calcular_cenarios(receitaMensal, rbt12, pLiv, pSrv, valorFolha, aliqInss);
+      setThresholdNotice(flags);
+
+      const { best, worst } = findScenarios(resultado);
+      const bestScenarioName = best ? best[0] : null;
+
+      resultsTableBody.innerHTML = '';
+      const receitaBaseNum = new Decimal(memoria.entradas.receita_base || 10000);
+      for (const [cenario, valor] of Object.entries(resultado)){
+        const aliqEfetiva = receitaBaseNum.isZero() ? 0 : (new Decimal(valor).div(receitaBaseNum)).times(100).toDP(2).toNumber();
+        const isBest = cenario === bestScenarioName;
+        const rowClass = isBest ? 'bg-green-50 border-l-4 border-green-500 font-semibold' : '';
+        const badge = isBest ? '<span class="ml-2 text-xs font-semibold bg-green-100 text-green-700 px-2 py-1 rounded-full align-middle">Mais Vantajoso</span>' : '';
+
+        resultsTableBody.innerHTML += `<tr class="${rowClass}">
+          <td class="p-3 text-slate-600">${cenario}${badge}</td>
+          <td class="p-3 text-slate-800 font-medium text-right">${formatCurrency(valor)}</td>
+          <td class="p-3 text-slate-600 text-right">${formatNumber(aliqEfetiva)}%</td>
+        </tr>`;
+      }
+
+      renderKPIs(best, worst);
+      renderDashboard({ resultado }, bestScenarioName);
+
+      let bestDetails = null;
+      if (bestScenarioName && memoria.memoriaDetalhes && memoria.memoriaDetalhes[bestScenarioName]) {
+        bestDetails = memoria.memoriaDetalhes[bestScenarioName].detalhamento;
+      }
+      renderCompositionChart(bestDetails);
+
+      renderReport({ resultado }, memoria, bestScenarioName);
+
+      loader.classList.add('hidden'); resultsContent.classList.remove('hidden');
+    }, 150);
+  }
+
+  const btnCenarios = Array.from(document.querySelectorAll('button')).find(b => b.textContent && b.textContent.includes('Cenários Tributários'));
+  if (btnCenarios) {
+    btnCenarios.addEventListener('click', function() {
+      resultsDiv.classList.remove('hidden');
+      setTimeout(function() { executaCalculo(); }, 50);
+    });
+  }
+
+  resultsDiv.classList.remove('hidden');
+  setTimeout(function() { executaCalculo(); }, 50);
+});
+</script>
+
+</body>
+</html>
